@@ -21,11 +21,11 @@ tools = get_tools(["send_email_tool", "schedule_meeting_tool", "check_calendar_t
 tools_by_name = get_tools_by_name(tools)
 
 # Initialize the LLM for use with router / structured output
-llm = init_chat_model("openai:gpt-4.1", temperature=0.0)
+llm = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0.0)
 llm_router = llm.with_structured_output(RouterSchema) 
 
 # Initialize the LLM, enforcing tool use (of any available tools) for agent
-llm = init_chat_model("openai:gpt-4.1", temperature=0.0)
+llm = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0.0)
 llm_with_tools = llm.bind_tools(tools, tool_choice="required")
 
 def get_memory(store, namespace, default_content=None):
@@ -44,12 +44,12 @@ def get_memory(store, namespace, default_content=None):
     
     # If memory exists, return its content (the value)
     if user_preferences:
-        return user_preferences.value
+        return user_preferences.value["content"]
     
     # If memory doesn't exist, add it to the store and return the default content
     else:
         # Namespace, key, value
-        store.put(namespace, "user_preferences", default_content)
+        store.put(namespace, "user_preferences", {"content": default_content})
         user_preferences = default_content
     
     # Return the default content
@@ -67,14 +67,14 @@ def update_memory(store, namespace, messages):
     # Get the existing memory
     user_preferences = store.get(namespace, "user_preferences")
     # Update the memory
-    llm = init_chat_model("openai:gpt-4.1", temperature=0.0).with_structured_output(UserPreferences)
+    llm = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0.0).with_structured_output(UserPreferences)
     result = llm.invoke(
         [
-            {"role": "system", "content": MEMORY_UPDATE_INSTRUCTIONS.format(current_profile=user_preferences.value, namespace=namespace)},
+            {"role": "system", "content": MEMORY_UPDATE_INSTRUCTIONS.format(current_profile=user_preferences.value["content"], namespace=namespace)},
         ] + messages
     )
     # Save the updated memory to the store
-    store.put(namespace, "user_preferences", result.user_preferences)
+    store.put(namespace, "user_preferences", {"content": result.user_preferences})
 
 # Nodes 
 def triage_router(state: State, store: BaseStore) -> Command[Literal["triage_interrupt_handler", "response_agent", "__end__"]]:
